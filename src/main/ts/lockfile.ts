@@ -154,7 +154,9 @@ export const _patch = async (
   // can't admit the fix. Default → flag it (`manifestPinned`: name → the blocking
   // declarations). --force → rewrite the range in each declaring file
   // (`manifestEdits`, applied per-file by patchLockfile).
-  const manifestFiles = collectManifestFiles(ctx.cwd, ctx.manifest)
+  const manifestFiles = collectManifestFiles(ctx.cwd, ctx.manifest, {
+    yarnClassic: lockfileType === 'yarn-classic',
+  })
   const directRanges = manifestDirectRanges(manifestFiles)
   // Fix scope (`--production` / `--workspace`) is re-derived inside each remediation
   // round, since node ids move with every applied bump.

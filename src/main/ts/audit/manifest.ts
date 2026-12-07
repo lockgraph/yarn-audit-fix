@@ -11,17 +11,19 @@ export type TManifestFile = { file: string; manifest: Record<string, any> }
  * package.json (monorepo, discovered from the root `workspaces` globs). The root
  * reuses the already-parsed `ctx.manifest`; each workspace is read best-effort (an
  * unreadable one is skipped). Absent cwd (direct/test calls) → the root alone.
+ * `yarnClassic` resolves the globs as yarn v1 does (see `getWorkspaces`).
  */
 export const collectManifestFiles = (
   cwd: string | undefined,
   rootManifest: Record<string, any> | undefined,
+  opts: { yarnClassic?: boolean } = {},
 ): TManifestFile[] => {
   const root = rootManifest ?? {}
   if (!cwd) return [{ file: 'package.json', manifest: root }]
   const files: TManifestFile[] = [
     { file: path.join(cwd, 'package.json'), manifest: root },
   ]
-  for (const wf of getWorkspaces(cwd, root)) {
+  for (const wf of getWorkspaces(cwd, root, opts)) {
     const manifest = attempt(() => readJson(wf))
     if (manifest && typeof manifest === 'object')
       files.push({ file: wf, manifest })
@@ -66,7 +68,9 @@ export const manifestsByWorkspace = (
   rootManifest: Record<string, any> | undefined,
 ): Record<string, Record<string, any>> => {
   const out: Record<string, Record<string, any>> = {}
-  for (const { file, manifest } of collectManifestFiles(cwd, rootManifest)) {
+  for (const { file, manifest } of collectManifestFiles(cwd, rootManifest, {
+    yarnClassic: true,
+  })) {
     const key = workspaceKey(file, cwd)
     if (key !== undefined) out[key] = anchorManifest(manifest, key === '')
   }

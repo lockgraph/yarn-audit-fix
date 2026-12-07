@@ -133,3 +133,37 @@ describe('yarn v1 `workspaces.nohoist`', () => {
       expect(duplicateDescriptors(format(graph, fmt))).toEqual([])
     })
 })
+
+// yarn v1 does not honour a negated workspace glob: real yarn 1.22.22 installed
+// `packages/b` and locked its `is-number` under `["packages/*", "!packages/b"]`, which
+// yarn berry (and fast-glob) would exclude. react-native's `!private/helloworld` is the
+// real case: yaf dropped helloworld from the anchors, lockgraph pruned the entries only
+// helloworld requests, and the frozen install then failed.
+describe('yarn v1 negated workspace globs', () => {
+  const dir = path.resolve(
+    __dirname,
+    '../fixtures/lockfile/v1-negated-workspace',
+  )
+  const manifest = readJson(path.join(dir, 'package.json'))
+  const member = (p: string) => path.join(dir, 'packages', p, 'package.json')
+
+  it('getWorkspaces ignores the negation for yarn v1 only', () => {
+    expect(getWorkspaces(dir, manifest).sort()).toEqual([member('a')])
+    expect(getWorkspaces(dir, manifest, { yarnClassic: true }).sort()).toEqual([
+      member('a'),
+      member('b'),
+    ])
+  })
+
+  it('anchors the negated member and keeps the lock byte-identical', () => {
+    expect(Object.keys(manifestsByWorkspace(dir, manifest)).sort()).toEqual([
+      '',
+      'packages/a',
+      'packages/b',
+    ])
+    const raw = fs.readFileSync(path.join(dir, 'yarn.lock'), 'utf-8')
+    expect(
+      format(parse(raw, 'yarn-classic', dir, manifest), 'yarn-classic'),
+    ).toBe(raw)
+  })
+})

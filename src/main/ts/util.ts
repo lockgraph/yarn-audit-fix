@@ -40,11 +40,19 @@ export const workspacePatterns = (manifest: Record<string, any>): string[] => {
     : []
 }
 
+/**
+ * The workspace package.json files a manifest's globs match. A negated glob
+ * (`!private/helloworld`) excludes for yarn berry, but yarn v1 ignores it and keeps the
+ * member a workspace (verified against yarn 1.22.22), so `yarnClassic` drops negations.
+ */
 export const getWorkspaces = (
   cwd: string,
   manifest: Record<string, any>,
+  { yarnClassic = false }: { yarnClassic?: boolean } = {},
 ): string[] => {
-  const packages = workspacePatterns(manifest)
+  const packages = workspacePatterns(manifest).filter(
+    (p) => !(yarnClassic && p.startsWith('!')),
+  )
   if (packages.length === 0) {
     return []
   }
