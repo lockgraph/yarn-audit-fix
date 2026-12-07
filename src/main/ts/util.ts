@@ -27,16 +27,25 @@ export const normalizeFlags = (flags: TFlags): TFlags =>
     return m
   }, {})
 
+/**
+ * The workspace globs a manifest declares. yarn v1 accepts `workspaces` as a glob list,
+ * as `{ packages, nohoist }`, or as `{ nohoist }` alone — a member tuning its own
+ * hoisting, which declares no globs at all. Anything else declares none either.
+ */
+export const workspacePatterns = (manifest: Record<string, any>): string[] => {
+  const ws = manifest?.workspaces
+  const list = Array.isArray(ws) ? ws : ws?.packages
+  return Array.isArray(list)
+    ? list.filter((p): p is string => typeof p === 'string')
+    : []
+}
+
 export const getWorkspaces = (
   cwd: string,
   manifest: Record<string, any>,
 ): string[] => {
-  let packages = manifest.workspaces
-  if (packages && packages.packages) {
-    packages = packages.packages
-  }
-
-  if (!packages || packages.length === 0) {
+  const packages = workspacePatterns(manifest)
+  if (packages.length === 0) {
     return []
   }
 
