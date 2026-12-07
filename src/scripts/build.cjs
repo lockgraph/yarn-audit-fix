@@ -4,6 +4,7 @@ const esbuild = require('esbuild')
 const { nodeExternalsPlugin } = require('esbuild-node-externals')
 const glob = require('fast-glob')
 const minimist = require('minimist')
+const fs = require('node:fs')
 const path = require('node:path')
 
 const {entry} = minimist(process.argv.slice(2), {
@@ -44,6 +45,32 @@ const config = process.argv.includes('--cjs')
   ? cjsConfig
   : esmConfig
 
+// esbuild records map sources relative to the bundle (`../../src/main/ts/cli.ts`),
+// but the package ships the sources as `target/ts` (see `build:ts` + `files`), not
+// `src`. Point every source there so the maps resolve inside the published tarball.
+const srcRoot = path.resolve('src/main/ts')
+const shippedRoot = path.resolve('target/ts')
+const relinkSourceMaps = (outdir) => {
+  const dir = path.resolve(outdir)
+  for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.map'))) {
+    const mapFile = path.join(dir, file)
+    const map = JSON.parse(fs.readFileSync(mapFile, 'utf8'))
+    map.sources = map.sources.map(source => {
+      const abs = path.resolve(dir, source)
+      const rel = path.relative(srcRoot, abs)
+      if (rel.startsWith('..') || path.isAbsolute(rel)) {
+        throw new Error(`source map ${file}: ${source} is outside src/main/ts`)
+      }
+      return path.relative(dir, path.join(shippedRoot, rel)).split(path.sep).join('/')
+    })
+    fs.writeFileSync(mapFile, JSON.stringify(map))
+  }
+}
+
 esbuild
   .build(config)
-  .catch(() => process.exit(1))
+  .then(() => relinkSourceMaps(config.outdir))
+  .catch((e) => {
+    console.error(e)
+    process.exit(1)
+  })

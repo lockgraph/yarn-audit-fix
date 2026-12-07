@@ -34,7 +34,7 @@
     "test:lint": "oxlint -c src/test/lint/.oxlintrc.json src",
     "build": "concurrently 'npm:build:*'",
     "build:buildstamp": "npx buildstamp",
-    "build:ts": "cpy --cwd=src/main/ts . ../../../../../../target/ts/",
+    "build:ts": "cpy --cwd=src/main/ts . ../../../target/ts/",
     "build:esm": "node ./src/scripts/build.cjs --entry=\"./src/main/ts/index.ts:./src/main/ts/cli.ts\"",
     "build:dts": "tsc --emitDeclarationOnly --skipLibCheck --outDir target/dts",
     "docs": "npx --yes -p typedoc@0.28.20 -p typescript@6.0.3 typedoc --options src/main/typedoc",
