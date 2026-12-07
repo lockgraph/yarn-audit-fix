@@ -1,3 +1,10 @@
+## [11.1.1](https://github.com/lockgraph/yarn-audit-fix/compare/v11.1.0...v11.1.1) (2026-12-07)
+
+### Fixes & improvements
+* fix: update lockgraph to v0.9.2 ([7ca0866](https://github.com/lockgraph/yarn-audit-fix/commit/7ca08662b9f0463802eb42fac558db3531728d7a))
+* fix: normalize yarn v1 workspace manifests before anchoring the lock ([307631c](https://github.com/lockgraph/yarn-audit-fix/commit/307631cfc6952410d408a4791785dcd51a9f37a6))
+* fix: update lockgraph to v0.9.1 ([2dd5e08](https://github.com/lockgraph/yarn-audit-fix/commit/2dd5e089278032d116f1e39d3370209c787bf5cf))
+
 ## [11.1.0](https://github.com/lockgraph/yarn-audit-fix/compare/v11.0.5...v11.1.0) (2026-09-29)
 
 ### Features
