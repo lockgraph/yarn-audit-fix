@@ -1,3 +1,11 @@
+## [11.1.2](https://github.com/lockgraph/yarn-audit-fix/compare/v11.1.1...v11.1.2) (2026-12-07)
+
+### Fixes & improvements
+* fix: update lockgraph to v0.9.3 ([9145f6e](https://github.com/lockgraph/yarn-audit-fix/commit/9145f6e2ef3bc1aeaefbf206bc805552b96e8c52))
+* fix: never lower a range, leave no orphans, or cross a transitive range under --force ([384bb3b](https://github.com/lockgraph/yarn-audit-fix/commit/384bb3b4d6f9dae63e6f0dcd982378977e20b9cc))
+* fix: resolve yarn 1 workspaces as yarn 1 does, ignoring negated globs ([2fbd169](https://github.com/lockgraph/yarn-audit-fix/commit/2fbd1698859005c8eba6d09ce67ce8539f95bcd3))
+* fix: ship target/ts and point the source maps at it ([fa81a87](https://github.com/lockgraph/yarn-audit-fix/commit/fa81a872f06ce121980baea990ee4adcf26feab0))
+
 ## [11.1.1](https://github.com/lockgraph/yarn-audit-fix/compare/v11.1.0...v11.1.1) (2026-12-07)
 
 ### Fixes & improvements
