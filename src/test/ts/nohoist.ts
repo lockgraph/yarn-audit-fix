@@ -110,15 +110,14 @@ describe('yarn v1 `workspaces.nohoist`', () => {
     expect(anchors[''].resolutions).toEqual({ 'left-pad': '1.1.0' })
   })
 
-  // The real locks + manifests these were reported on, through yaf's anchored parse.
-  // cypress still emits one double-bound descriptor that is lockgraph's, not yaf's: its
-  // root's glob-scoped `graphql-config/minimatch: 3.1.3` resolution is applied to an
-  // edge yarn left on the 3.0.4 entry (same on lockgraph 0.9.0 and 0.9.1). It is listed
-  // so that anything new — like the `jiti@^2.4.2` a member `resolutions` caused — fails.
-  for (const [handle, lockgraphPending] of [
-    ['cypress-io-cypress-develop-1152c0d', ['minimatch@3.1.3']],
-    ['aws-amplify-amplify-js-main-00713e1', []],
-  ] as const)
+  // The real locks + manifests these were reported on, through yaf's anchored parse. No
+  // descriptor may bind two entries: a member `resolutions` once wrote `jiti@^2.4.2` into
+  // cypress's 1.x entry (yaf), and before lockgraph 0.9.2 the root's glob-scoped
+  // `graphql-config/minimatch` resolution did the same to `minimatch@3.1.3` (lockgraph).
+  for (const handle of [
+    'cypress-io-cypress-develop-1152c0d',
+    'aws-amplify-amplify-js-main-00713e1',
+  ])
     it(`parses ${handle} anchored to its workspace manifests`, () => {
       const dir = path.join(realWorld, handle)
       const raw = fs.readFileSync(path.join(dir, 'yarn.lock'), 'utf-8')
@@ -131,6 +130,6 @@ describe('yarn v1 `workspaces.nohoist`', () => {
         readJson(path.join(dir, 'package.json')),
       )
       expect([...graph.nodes()].length).toBeGreaterThan(0)
-      expect(duplicateDescriptors(format(graph, fmt))).toEqual(lockgraphPending)
+      expect(duplicateDescriptors(format(graph, fmt))).toEqual([])
     })
 })
