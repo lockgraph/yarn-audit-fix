@@ -1212,6 +1212,7 @@ snapshots:
         '{\n  "dependencies": {\n    "@scope/x": "1.2.3",\n    "y": "^2.0.0"\n  }\n}\n'
       expect(
         applyManifestEdit(pkg, {
+          file: 'package.json',
           name: '@scope/x',
           from: '1.2.3',
           to: '2.0.0',
@@ -1225,14 +1226,24 @@ snapshots:
       const pkg =
         '{"dependencies":{"x":"1.0.0"},"devDependencies":{"x":"1.0.0"}}'
       expect(
-        applyManifestEdit(pkg, { name: 'x', from: '1.0.0', to: '2.0.0' }),
+        applyManifestEdit(pkg, {
+          file: 'package.json',
+          name: 'x',
+          from: '1.0.0',
+          to: '2.0.0',
+        }),
       ).toBe('{"dependencies":{"x":"2.0.0"},"devDependencies":{"x":"2.0.0"}}')
     })
 
     it('applyManifestEdit is a no-op when the exact pin is absent (never touches ^1.0.0)', () => {
       const pkg = '{"dependencies":{"x":"^1.0.0","x-extra":"1.0.0"}}'
       expect(
-        applyManifestEdit(pkg, { name: 'x', from: '1.0.0', to: '2.0.0' }),
+        applyManifestEdit(pkg, {
+          file: 'package.json',
+          name: 'x',
+          from: '1.0.0',
+          to: '2.0.0',
+        }),
       ).toBe(pkg)
     })
   })

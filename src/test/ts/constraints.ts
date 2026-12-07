@@ -36,7 +36,9 @@ describe('resolveEngineTargets', () => {
   it('resolves bare (true) / "runtime" to the running version floor', () => {
     const expected = `>=${process.versions.node}`
     expect(resolveEngineTargets({ node: true })).toEqual({ node: expected })
-    expect(resolveEngineTargets({ node: 'runtime' })).toEqual({ node: expected })
+    expect(resolveEngineTargets({ node: 'runtime' })).toEqual({
+      node: expected,
+    })
   })
 
   it('throws on an invalid range', () => {
@@ -72,7 +74,10 @@ describe('resolveEngineTargets — floor (infer from the tree)', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yaf-floor-'))
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', ...(rootEngines ? { engines: rootEngines } : {}) }),
+      JSON.stringify({
+        name: 'root',
+        ...(rootEngines ? { engines: rootEngines } : {}),
+      }),
     )
     const nm = path.join(dir, 'node_modules')
     fs.mkdirSync(nm)
@@ -88,35 +93,59 @@ describe('resolveEngineTargets — floor (infer from the tree)', () => {
   }
 
   it('takes the highest engine lower-bound across root + node_modules', () => {
-    const dir = mkTree({ node: '>=14' }, { a: { node: '>=16' }, b: { node: '^18.0.0' }, c: undefined })
-    expect(resolveEngineTargets({ node: 'floor' }, dir)).toEqual({ node: '>=18.0.0' })
+    const dir = mkTree(
+      { node: '>=14' },
+      { a: { node: '>=16' }, b: { node: '^18.0.0' }, c: undefined },
+    )
+    expect(resolveEngineTargets({ node: 'floor' }, dir)).toEqual({
+      node: '>=18.0.0',
+    })
   })
 
   it('works from the root manifest alone when node_modules is absent', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yaf-floor-'))
-    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ engines: { node: '>=20' } }))
-    expect(resolveEngineTargets({ node: 'floor' }, dir)).toEqual({ node: '>=20.0.0' })
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ engines: { node: '>=20' } }),
+    )
+    expect(resolveEngineTargets({ node: 'floor' }, dir)).toEqual({
+      node: '>=20.0.0',
+    })
   })
 
   it('reads a scoped dependency', () => {
     const dir = mkTree(undefined, {})
     const scoped = path.join(dir, 'node_modules', '@scope', 'x')
     fs.mkdirSync(scoped, { recursive: true })
-    fs.writeFileSync(path.join(scoped, 'package.json'), JSON.stringify({ engines: { node: '>=19' } }))
-    expect(resolveEngineTargets({ node: 'floor' }, dir)).toEqual({ node: '>=19.0.0' })
+    fs.writeFileSync(
+      path.join(scoped, 'package.json'),
+      JSON.stringify({ engines: { node: '>=19' } }),
+    )
+    expect(resolveEngineTargets({ node: 'floor' }, dir)).toEqual({
+      node: '>=19.0.0',
+    })
   })
 
   it('includes workspace manifests (monorepo), no node_modules needed', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yaf-floor-'))
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['packages/*'], engines: { node: '>=16' } }),
+      JSON.stringify({
+        name: 'root',
+        workspaces: ['packages/*'],
+        engines: { node: '>=16' },
+      }),
     )
     const ws = path.join(dir, 'packages', 'foo')
     fs.mkdirSync(ws, { recursive: true })
-    fs.writeFileSync(path.join(ws, 'package.json'), JSON.stringify({ engines: { node: '>=22' } }))
+    fs.writeFileSync(
+      path.join(ws, 'package.json'),
+      JSON.stringify({ engines: { node: '>=22' } }),
+    )
     // the workspace's >=22 raises the floor above the root's >=16
-    expect(resolveEngineTargets({ node: 'floor' }, dir)).toEqual({ node: '>=22.0.0' })
+    expect(resolveEngineTargets({ node: 'floor' }, dir)).toEqual({
+      node: '>=22.0.0',
+    })
   })
 
   it('throws when nothing declares the engine', () => {
@@ -127,7 +156,9 @@ describe('resolveEngineTargets — floor (infer from the tree)', () => {
   })
 
   it('throws without a project dir', () => {
-    expect(() => resolveEngineTargets({ node: 'floor' })).toThrow(/needs the project dir/)
+    expect(() => resolveEngineTargets({ node: 'floor' })).toThrow(
+      /needs the project dir/,
+    )
   })
 })
 
@@ -151,11 +182,13 @@ describe('describeEngineTargets / buildConstraints', () => {
     ).toEqual(['license'])
     // package-type adds a commonjs gate, ordered after the cheaper axes
     expect(
-      buildConstraints({ node: '>=18' }, { allow: ['MIT'] }, 'cjs').map((c) => c.kind),
+      buildConstraints({ node: '>=18' }, { allow: ['MIT'] }, 'cjs').map(
+        (c) => c.kind,
+      ),
     ).toEqual(['engines', 'license', 'commonjs'])
-    expect(buildConstraints(undefined, undefined, 'cjs').map((c) => c.kind)).toEqual([
-      'commonjs',
-    ])
+    expect(
+      buildConstraints(undefined, undefined, 'cjs').map((c) => c.kind),
+    ).toEqual(['commonjs'])
   })
 })
 
@@ -181,10 +214,12 @@ describe('resolveLicensePolicy / describeLicensePolicy / describeConstraints', (
     expect(resolveLicensePolicy('MIT, ISC ,Apache-2.0')).toEqual({
       allow: ['MIT', 'ISC', 'Apache-2.0'],
     })
-    expect(resolveLicensePolicy({ allow: 'MIT,ISC', deny: 'GPL-3.0' })).toEqual({
-      allow: ['MIT', 'ISC'],
-      deny: ['GPL-3.0'],
-    })
+    expect(resolveLicensePolicy({ allow: 'MIT,ISC', deny: 'GPL-3.0' })).toEqual(
+      {
+        allow: ['MIT', 'ISC'],
+        deny: ['GPL-3.0'],
+      },
+    )
     // minimist collects a repeated flag into an array
     expect(resolveLicensePolicy({ allow: ['MIT', 'ISC'] })).toEqual({
       allow: ['MIT', 'ISC'],
@@ -205,7 +240,9 @@ describe('resolveLicensePolicy / describeLicensePolicy / describeConstraints', (
     expect(describeConstraints({ node: '>=18' }, undefined, 'cjs')).toBe(
       'node >=18; commonjs-compatible',
     )
-    expect(describeConstraints(undefined, undefined, 'cjs')).toBe('commonjs-compatible')
+    expect(describeConstraints(undefined, undefined, 'cjs')).toBe(
+      'commonjs-compatible',
+    )
   })
 })
 
@@ -283,7 +320,10 @@ const ctxWith = (flags: Record<string, any>): any => ({
 describe('engine constraints — patch integration', () => {
   it('no constraint: both vulns fixed, newdep pulled into the closure', async () => {
     const fmt = 'yarn-classic' as const
-    const out = format(await patch(parse(lock, fmt), report, ctxWith({}), fmt), fmt)
+    const out = format(
+      await patch(parse(lock, fmt), report, ctxWith({}), fmt),
+      fmt,
+    )
     expect(out).toContain('goodv@2.0.0') // fixed
     expect(out).toMatch(/badv@2\.0\.0/) // fixed
     expect(out).toContain('newdep') // closure completed (no gate)
@@ -292,7 +332,12 @@ describe('engine constraints — patch integration', () => {
   it('--engines.node >=18: skips the fix whose closure needs node>=20, keeps the clean one', async () => {
     const fmt = 'yarn-classic' as const
     const out = format(
-      await patch(parse(lock, fmt), report, ctxWith({ engines: { node: '>=18' } }), fmt),
+      await patch(
+        parse(lock, fmt),
+        report,
+        ctxWith({ engines: { node: '>=18' } }),
+        fmt,
+      ),
       fmt,
     )
     expect(out).toContain('goodv@2.0.0') // clean fix still applied
@@ -305,7 +350,12 @@ describe('engine constraints — patch integration', () => {
     const fmt = 'yarn-classic' as const
     // target >=20 admits newdep's engines.node >=20, so badv's fix completes
     const out = format(
-      await patch(parse(lock, fmt), report, ctxWith({ engines: { node: '>=20' } }), fmt),
+      await patch(
+        parse(lock, fmt),
+        report,
+        ctxWith({ engines: { node: '>=20' } }),
+        fmt,
+      ),
       fmt,
     )
     expect(out).toMatch(/badv@2\.0\.0/) // fix applied
@@ -366,7 +416,12 @@ describe('engine constraints — patch integration', () => {
       },
     }
     const out = format(
-      await patch(parse(seedLock, fmt), seedReport, ctxWith({ engines: { node: '>=18' } }), fmt),
+      await patch(
+        parse(seedLock, fmt),
+        seedReport,
+        ctxWith({ engines: { node: '>=18' } }),
+        fmt,
+      ),
       fmt,
     )
     expect(out).toContain('version "1.0.0"') // NOT bumped — fix itself needs node>=20
@@ -388,7 +443,10 @@ const licSpec: Record<string, Record<string, any>> = {
   // a fix whose OWN license is forbidden (no bad transitive) — for the seed gate
   gplself: { '1.0.0': { license: 'MIT' }, '2.0.0': { license: 'GPL-3.0' } },
   // a fix that pulls an ESM-only transitive — for the package-type gate
-  esmv: { '1.0.0': { license: 'MIT' }, '2.0.0': { license: 'MIT', deps: { esmdep: '^1.0.0' } } },
+  esmv: {
+    '1.0.0': { license: 'MIT' },
+    '2.0.0': { license: 'MIT', deps: { esmdep: '^1.0.0' } },
+  },
   esmdep: { '1.0.0': { license: 'MIT', type: 'module' } }, // ESM-only: type:module, no main/exports
 }
 // `full` = the manifest() view: the fields corgi omits (license, type, main, exports).
@@ -416,7 +474,10 @@ const licRegistry = {
           distTags: { latest: Object.keys(licSpec[name]).sort().at(-1) },
           // corgi carries NO license field
           versions: Object.fromEntries(
-            Object.keys(licSpec[name]).map((v) => [v, licVersion(name, v, false)]),
+            Object.keys(licSpec[name]).map((v) => [
+              v,
+              licVersion(name, v, false),
+            ]),
           ),
         }
       : undefined,
@@ -441,7 +502,10 @@ const ctxLic = (flags: Record<string, any>): any => ({
 describe('license constraints — patch integration', () => {
   it('no policy: both fixed, the GPL transitive pulled without a gate', async () => {
     const fmt = 'yarn-classic' as const
-    const out = format(await patch(parse(lock, fmt), report, ctxLic({}), fmt), fmt)
+    const out = format(
+      await patch(parse(lock, fmt), report, ctxLic({}), fmt),
+      fmt,
+    )
     expect(out).toMatch(/badv@2\.0\.0/)
     expect(out).toContain('gpldep') // closure completed (no gate)
   })
@@ -449,7 +513,12 @@ describe('license constraints — patch integration', () => {
   it('--license.allow: skips the fix whose closure pulls a non-allowed license', async () => {
     const fmt = 'yarn-classic' as const
     const out = format(
-      await patch(parse(lock, fmt), report, ctxLic({ license: { allow: ['MIT', 'ISC'] } }), fmt),
+      await patch(
+        parse(lock, fmt),
+        report,
+        ctxLic({ license: { allow: ['MIT', 'ISC'] } }),
+        fmt,
+      ),
       fmt,
     )
     expect(out).toContain('goodv@2.0.0') // MIT closure — applied
@@ -461,7 +530,12 @@ describe('license constraints — patch integration', () => {
   it('--license.deny: same skip via a deny list', async () => {
     const fmt = 'yarn-classic' as const
     const out = format(
-      await patch(parse(lock, fmt), report, ctxLic({ license: { deny: ['GPL-3.0'] } }), fmt),
+      await patch(
+        parse(lock, fmt),
+        report,
+        ctxLic({ license: { deny: ['GPL-3.0'] } }),
+        fmt,
+      ),
       fmt,
     )
     expect(out).not.toMatch(/badv@2\.0\.0/) // GPL denied → skipped
@@ -504,7 +578,11 @@ describe('license constraints — patch integration', () => {
         await patch(
           parse(seedLock, fmt),
           seedReport,
-          ctxLic({ license: { deny: ['GPL-3.0'] }, silent: false, verbose: true }),
+          ctxLic({
+            license: { deny: ['GPL-3.0'] },
+            silent: false,
+            verbose: true,
+          }),
           fmt,
         ),
         fmt,
@@ -562,7 +640,10 @@ const esmReport = {
 describe('package-type constraint — patch integration', () => {
   it('no package-type: the ESM-only dep is pulled without a gate', async () => {
     const fmt = 'yarn-classic' as const
-    const out = format(await patch(parse(esmLock, fmt), esmReport, ctxLic({}), fmt), fmt)
+    const out = format(
+      await patch(parse(esmLock, fmt), esmReport, ctxLic({}), fmt),
+      fmt,
+    )
     expect(out).toMatch(/esmv@2\.0\.0/) // fixed
     expect(out).toContain('esmdep') // ESM-only transitive pulled, no gate
   })
@@ -570,7 +651,12 @@ describe('package-type constraint — patch integration', () => {
   it('--package-type=cjs: skips a fix whose closure pulls an ESM-only dep', async () => {
     const fmt = 'yarn-classic' as const
     const out = format(
-      await patch(parse(esmLock, fmt), esmReport, ctxLic({ 'package-type': 'cjs' }), fmt),
+      await patch(
+        parse(esmLock, fmt),
+        esmReport,
+        ctxLic({ 'package-type': 'cjs' }),
+        fmt,
+      ),
       fmt,
     )
     expect(out).toMatch(/esmv@1\.0\.0|esmv@\^1\.0\.0/) // left vulnerable (skipped)
@@ -603,7 +689,10 @@ describe('package-type constraint — patch integration', () => {
 
 // ─── integration: the --safe bundle in patch() ──────────────────────────────
 describe('--safe bundle — patch integration', () => {
-  const safeCtx = (root: Record<string, any>, flags: Record<string, any> = {}) => {
+  const safeCtx = (
+    root: Record<string, any>,
+    flags: Record<string, any> = {},
+  ) => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'yaf-safe-'))
     fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify(root))
     return { ...ctxLic({ safe: true, ...flags }), cwd, manifest: root }
@@ -640,7 +729,12 @@ describe('--safe bundle — patch integration', () => {
   it('ESM project (type: module): does NOT force package-type=cjs', async () => {
     const fmt = 'yarn-classic' as const
     const out = format(
-      await patch(parse(esmLock, fmt), esmReport, safeCtx({ type: 'module' }), fmt),
+      await patch(
+        parse(esmLock, fmt),
+        esmReport,
+        safeCtx({ type: 'module' }),
+        fmt,
+      ),
       fmt,
     )
     expect(out).toMatch(/esmv@2\.0\.0/) // ESM root can consume ESM → fixed
@@ -649,7 +743,12 @@ describe('--safe bundle — patch integration', () => {
   it('--safe and --force are mutually exclusive', async () => {
     const fmt = 'yarn-classic' as const
     await expect(
-      patch(parse(esmLock, fmt), esmReport, ctxLic({ safe: true, force: true }), fmt),
+      patch(
+        parse(esmLock, fmt),
+        esmReport,
+        ctxLic({ safe: true, force: true }),
+        fmt,
+      ),
     ).rejects.toThrow(/--safe and --force are opposites/)
   })
 })

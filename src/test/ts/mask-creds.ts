@@ -33,6 +33,8 @@ describe('maskUrlCreds', () => {
   })
 
   it('handles non-http schemes', () => {
-    expect(maskUrlCreds('git+ssh://u:p@host/r.git')).toBe('git+ssh://***@host/r.git')
+    expect(maskUrlCreds('git+ssh://u:p@host/r.git')).toBe(
+      'git+ssh://***@host/r.git',
+    )
   })
 })

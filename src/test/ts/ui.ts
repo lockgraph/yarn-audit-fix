@@ -30,16 +30,25 @@ describe('createProgress', () => {
   it('animates a spinner on an interactive stderr', () => {
     const origTTY = Object.getOwnPropertyDescriptor(process.stderr, 'isTTY')
     const origCI = process.env.CI
-    Object.defineProperty(process.stderr, 'isTTY', { value: true, configurable: true })
+    Object.defineProperty(process.stderr, 'isTTY', {
+      value: true,
+      configurable: true,
+    })
     delete process.env.CI
     vi.useFakeTimers()
-    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    const write = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true)
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     try {
       const p = createProgress(true)
       p.label('fetching advisories')
       vi.advanceTimersByTime(80) // one tick → a frame is drawn with the caption
-      expect(write.mock.calls.some((c) => String(c[0]).includes('fetching advisories'))).toBe(true)
+      expect(
+        write.mock.calls.some((c) =>
+          String(c[0]).includes('fetching advisories'),
+        ),
+      ).toBe(true)
 
       write.mockClear()
       p.log('a line above the spinner')

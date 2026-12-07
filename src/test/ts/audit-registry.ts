@@ -4,12 +4,21 @@ import https from 'node:https'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { auditViaRegistry, getTarball, toReport } from '../../main/ts/audit/registry'
+import {
+  auditViaRegistry,
+  getTarball,
+  toReport,
+} from '../../main/ts/audit/registry'
 import { audit, getLockfileType, parse } from '../../main/ts/lockfile'
 import { TContext } from '../../main/ts/ifaces'
 
 // getTarball uses node:http/https (the lib returns urls, not bytes) → stub both.
-type Stub = { status?: number; body?: Buffer; error?: Error; onReq?: (o: any) => void }
+type Stub = {
+  status?: number
+  body?: Buffer
+  error?: Error
+  onReq?: (o: any) => void
+}
 const stubReq = (stub: Stub) => {
   const impl = (url: any, opts: any, cb: any): any => {
     stub.onReq?.({ url, opts })
@@ -36,7 +45,8 @@ const stubReq = (stub: Stub) => {
 
 // auditViaRegistry calls the lib's liveRegistry.audit via `ctx.fetch` (the test
 // seam → opts.fetch on the adapter), so the audit stays offline + deterministic.
-const fetchReturning = (json: any, ok = true, status = 200): any =>
+const fetchReturning =
+  (json: any, ok = true, status = 200): any =>
   async () => ({ ok, status, json: async () => json })
 
 // Real registry.npmjs.org `resolved` urls so the node has no `source`
@@ -72,14 +82,18 @@ describe('toReport', () => {
   })
 
   it('derives patched_versions and keeps cvss (number or {score})', () => {
-    expect(toReport({ lodash: [adv({ cvss: 7.5 })] }, 0).lodash.patched_versions).toBe('>=4.17.21')
+    expect(
+      toReport({ lodash: [adv({ cvss: 7.5 })] }, 0).lodash.patched_versions,
+    ).toBe('>=4.17.21')
     expect(toReport({ a: [adv({ cvss: 7.5 })] }, 0).a.cvss).toBe(7.5)
     expect(toReport({ a: [adv({ cvss: { score: 9.1 } })] }, 0).a.cvss).toBe(9.1)
   })
 
   it('filters below the min severity rank', () => {
     expect(toReport({ a: [adv({ severity: 'low' })] }, 3)).toEqual({})
-    expect(Object.keys(toReport({ a: [adv({ severity: 'critical' })] }, 3))).toEqual(['a'])
+    expect(
+      Object.keys(toReport({ a: [adv({ severity: 'critical' })] }, 3)),
+    ).toEqual(['a'])
   })
 
   it('drops advisories matched by --ignore (npm id or GHSA)', () => {
@@ -89,7 +103,12 @@ describe('toReport', () => {
 
   it('merges multiple advisories per package (OR vuln, AND patched)', () => {
     const r = toReport(
-      { a: [adv({ vulnerable_versions: '<1.0.0' }), adv({ vulnerable_versions: '<2.0.0' })] },
+      {
+        a: [
+          adv({ vulnerable_versions: '<1.0.0' }),
+          adv({ vulnerable_versions: '<2.0.0' }),
+        ],
+      },
       0,
     )
     expect(r.a.vulnerable_versions).toBe('<1.0.0 || <2.0.0')
@@ -119,12 +138,20 @@ describe('getTarball', () => {
 
   it('sends the (caller host-bound) auth header over https, never over http', async () => {
     let h: any
-    stubReq({ status: 200, body: Buffer.from([0]), onReq: ({ opts }) => (h = opts.headers) })
+    stubReq({
+      status: 200,
+      body: Buffer.from([0]),
+      onReq: ({ opts }) => (h = opts.headers),
+    })
     await getTarball(TGZ, 'Bearer SECRET')
     expect(h.authorization).toBe('Bearer SECRET')
 
     let h2: any
-    stubReq({ status: 200, body: Buffer.from([0]), onReq: ({ opts }) => (h2 = opts.headers) })
+    stubReq({
+      status: 200,
+      body: Buffer.from([0]),
+      onReq: ({ opts }) => (h2 = opts.headers),
+    })
     await getTarball('http://reg.npmjs.org/x.tgz', 'Bearer SECRET') // http → no auth
     expect(h2.authorization).toBeUndefined()
   })
@@ -139,19 +166,33 @@ describe('getTarball', () => {
 })
 
 describe('auditViaRegistry', () => {
-  const HIGH = { lodash: [{ id: 1, vulnerable_versions: '<4.17.21', severity: 'high' }] }
+  const HIGH = {
+    lodash: [{ id: 1, vulnerable_versions: '<4.17.21', severity: 'high' }],
+  }
   const g = () => graphOf([{ id: 'lodash@^4.0.0', version: '4.17.20' }])
 
   it('returns {} for an empty graph without any request', async () => {
     let called = false
-    const fetch: any = async () => ((called = true), { ok: true, json: async () => ({}) })
-    expect(await auditViaRegistry({ nodes: () => [], registryPackages: () => ({}) } as any, ctx({ fetch }), 'yarn-classic')).toEqual({})
+    const fetch: any = async () => (
+      (called = true),
+      { ok: true, json: async () => ({}) }
+    )
+    expect(
+      await auditViaRegistry(
+        { nodes: () => [], registryPackages: () => ({}) } as any,
+        ctx({ fetch }),
+        'yarn-classic',
+      ),
+    ).toEqual({})
     expect(called).toBe(false)
   })
 
   it('POSTs the bulk endpoint and maps the response to a report', async () => {
     let reqUrl = ''
-    const fetch: any = async (url: any) => ((reqUrl = String(url)), { ok: true, json: async () => HIGH })
+    const fetch: any = async (url: any) => (
+      (reqUrl = String(url)),
+      { ok: true, json: async () => HIGH }
+    )
     const r = await auditViaRegistry(g(), ctx({ fetch }), 'yarn-classic')
     expect(reqUrl).toContain('/-/npm/v1/security/advisories/bulk')
     expect(r.lodash.patched_versions).toBe('>=4.17.21')
@@ -159,7 +200,11 @@ describe('auditViaRegistry', () => {
 
   it('rejects when the registry responds with an error status', async () => {
     await expect(
-      auditViaRegistry(g(), ctx({ fetch: fetchReturning({}, false, 500) }), 'yarn-classic'),
+      auditViaRegistry(
+        g(),
+        ctx({ fetch: fetchReturning({}, false, 500) }),
+        'yarn-classic',
+      ),
     ).rejects.toThrow(/audit: 500/)
   })
 
@@ -167,12 +212,20 @@ describe('auditViaRegistry', () => {
     const fetch = fetchReturning({
       lodash: [{ id: 1, vulnerable_versions: '<4.17.21', severity: 'low' }],
     })
-    const r = await auditViaRegistry(g(), ctx({ flags: { 'audit-level': 'high' }, fetch }), 'yarn-classic')
+    const r = await auditViaRegistry(
+      g(),
+      ctx({ flags: { 'audit-level': 'high' }, fetch }),
+      'yarn-classic',
+    )
     expect(r).toEqual({})
   })
 
   it('lockfile.audit() delegates (maps lockfileType → ecosystem)', async () => {
-    const r = await audit(g(), ctx({ fetch: fetchReturning(HIGH) }), 'yarn-classic')
+    const r = await audit(
+      g(),
+      ctx({ fetch: fetchReturning(HIGH) }),
+      'yarn-classic',
+    )
     expect(r.lodash.patched_versions).toBe('>=4.17.21')
   })
 })

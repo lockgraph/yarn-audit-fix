@@ -12,7 +12,7 @@ vi.mock('lockgraph', async (importOriginal) => {
   return {
     ...actual,
     // strict call = no options; the fallback passes `{ strict: false }`.
-    stringify: (graph: unknown, fmt: unknown, opts?: { strict?: boolean }) =>
+    stringify: (_graph: unknown, _fmt: unknown, opts?: { strict?: boolean }) =>
       opts?.strict === false ? loose() : strict(),
   }
 })

@@ -47,7 +47,8 @@ const recordingRegistry = () => {
         if (!keep) continue
         out[name] = { name: (p as any).name, distTags: {}, versions: {} }
         for (const v of keep)
-          if ((p as any).versions[v]) out[name].versions[v] = (p as any).versions[v]
+          if ((p as any).versions[v])
+            out[name].versions[v] = (p as any).versions[v]
       }
       return { packuments: out, resolves }
     },
@@ -70,7 +71,11 @@ const duplicateDescriptors = (lock: string): string[] => {
   const dups = new Set<string>()
   for (const line of lock.split('\n')) {
     // entry header = unindented line ending in ':' (skip comments + __metadata)
-    if (/^\s/.test(line) || line.startsWith('#') || !line.trimEnd().endsWith(':'))
+    if (
+      /^\s/.test(line) ||
+      line.startsWith('#') ||
+      !line.trimEnd().endsWith(':')
+    )
       continue
     const header = line.trimEnd().slice(0, -1)
     if (header === '__metadata') continue

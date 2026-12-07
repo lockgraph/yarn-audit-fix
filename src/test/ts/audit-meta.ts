@@ -39,8 +39,16 @@ describe('extractRefs', () => {
 
 describe('mergeMeta', () => {
   it('takes max severity, max cvss, unions refs', () => {
-    const a = { severity: 'moderate', cvss: 5.3, refs: ['CVE-1'] } as TAuditAdvisory
-    const b = { severity: 'critical', cvss: 9.1, refs: ['CVE-2'] } as TAuditAdvisory
+    const a = {
+      severity: 'moderate',
+      cvss: 5.3,
+      refs: ['CVE-1'],
+    } as TAuditAdvisory
+    const b = {
+      severity: 'critical',
+      cvss: 9.1,
+      refs: ['CVE-2'],
+    } as TAuditAdvisory
     expect(mergeMeta(a, b)).toEqual({
       severity: 'critical',
       cvss: 9.1,

@@ -13,20 +13,33 @@ vi.mock('lockgraph', () => ({
     tokenFor: () => 'T',
   })),
   liveRegistry: vi.fn(() => ({
-    packument: async (n: string) => ({ name: n, distTags: { latest: '1.0.0' }, versions: {} }),
+    packument: async (n: string) => ({
+      name: n,
+      distTags: { latest: '1.0.0' },
+      versions: {},
+    }),
     resolve: async (n: string, r: string) => ({
       name: n,
       version: '1.0.0',
-      tarball: r === 'withtar' ? 'https://reg.example.com/x/-/x-1.0.0.tgz' : undefined,
+      tarball:
+        r === 'withtar' ? 'https://reg.example.com/x/-/x-1.0.0.tgz' : undefined,
     }),
   })),
 }))
 
 import { liveRegistry } from 'lockgraph'
 
-import { buildRegistry, buildTarballSource, ecosystemFor } from '../../main/ts/audit/adapter'
+import {
+  buildRegistry,
+  buildTarballSource,
+  ecosystemFor,
+} from '../../main/ts/audit/adapter'
 
-const ctx = (over: Record<string, any> = {}): any => ({ cwd: '/nonexistent-cfg', flags: {}, ...over })
+const ctx = (over: Record<string, any> = {}): any => ({
+  cwd: '/nonexistent-cfg',
+  flags: {},
+  ...over,
+})
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -42,7 +55,10 @@ describe('ecosystemFor', () => {
 
 describe('buildRegistry', () => {
   it('returns the injected ctx.registry verbatim (test seam)', () => {
-    const injected = { packument: async () => undefined, resolve: async () => undefined }
+    const injected = {
+      packument: async () => undefined,
+      resolve: async () => undefined,
+    }
     expect(buildRegistry(ctx({ registry: injected }), 'npm')).toBe(injected)
   })
 
@@ -67,30 +83,41 @@ describe('buildRegistry', () => {
 describe('buildTarballSource', () => {
   it('returns the injected ctx.tarballSource verbatim (test seam)', () => {
     const injected = { tarball: async () => undefined }
-    expect(buildTarballSource(ctx({ tarballSource: injected }), 'npm')).toBe(injected)
+    expect(buildTarballSource(ctx({ tarballSource: injected }), 'npm')).toBe(
+      injected,
+    )
   })
 
   it('returns undefined when the package resolves without a tarball url', async () => {
-    expect(await buildTarballSource(ctx(), 'yarn-berry').tarball('x', '1.0.0')).toBeUndefined()
+    expect(
+      await buildTarballSource(ctx(), 'yarn-berry').tarball('x', '1.0.0'),
+    ).toBeUndefined()
   })
 
   it('fetches tarball bytes when a url resolves', async () => {
-    vi.spyOn(https, 'request').mockImplementation((_u: any, _o: any, cb: any): any => {
-      const req: any = new EventEmitter()
-      req.destroy = () => undefined
-      req.end = () =>
-        process.nextTick(() => {
-          const res: any = new EventEmitter()
-          res.statusCode = 200
-          res.resume = () => undefined
-          cb(res)
+    vi.spyOn(https, 'request').mockImplementation(
+      (_u: any, _o: any, cb: any): any => {
+        const req: any = new EventEmitter()
+        req.destroy = () => undefined
+        req.end = () =>
           process.nextTick(() => {
-            res.emit('data', Buffer.from([7]))
-            res.emit('end')
+            const res: any = new EventEmitter()
+            res.statusCode = 200
+            res.resume = () => undefined
+            cb(res)
+            process.nextTick(() => {
+              res.emit('data', Buffer.from([7]))
+              res.emit('end')
+            })
           })
-        })
-      return req
-    })
-    expect([...((await buildTarballSource(ctx(), 'yarn-berry').tarball('x', 'withtar')) ?? [])]).toEqual([7])
+        return req
+      },
+    )
+    expect([
+      ...((await buildTarballSource(ctx(), 'yarn-berry').tarball(
+        'x',
+        'withtar',
+      )) ?? []),
+    ]).toEqual([7])
   })
 })

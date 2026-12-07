@@ -25,8 +25,16 @@ const dirsOf = (base: string): string[] =>
 // Famous current repos (full nested trees) + older vulnerable snapshots
 // (lockfile-only) that still carry unpatched deps.
 const lockfiles = [
-  ...dirsOf(realWorld).map((h) => ({ handle: h, dir: path.join(realWorld, h), vulnerable: false })),
-  ...dirsOf(vulnerable).map((h) => ({ handle: h, dir: path.join(vulnerable, h), vulnerable: true })),
+  ...dirsOf(realWorld).map((h) => ({
+    handle: h,
+    dir: path.join(realWorld, h),
+    vulnerable: false,
+  })),
+  ...dirsOf(vulnerable).map((h) => ({
+    handle: h,
+    dir: path.join(vulnerable, h),
+    vulnerable: true,
+  })),
 ]
 
 type Advisory = {
@@ -40,24 +48,37 @@ type Advisory = {
 // Local CVE cache → no `yarn audit` / network needed.
 const advisories = Object.fromEntries(
   Object.entries(
-    JSON.parse(fs.readFileSync(path.join(fixtures, 'advisories.json'), 'utf-8')) as Record<string, Advisory>,
+    JSON.parse(
+      fs.readFileSync(path.join(fixtures, 'advisories.json'), 'utf-8'),
+    ) as Record<string, Advisory>,
   ).filter(([k]) => !k.startsWith('_')),
 )
 
-const reportFor = (graph: ReturnType<typeof parse>): Record<string, Advisory> => {
+const reportFor = (
+  graph: ReturnType<typeof parse>,
+): Record<string, Advisory> => {
   const report: Record<string, Advisory> = {}
   for (const node of graph.nodes()) {
     const adv = advisories[node.name]
-    if (adv && sv.valid(node.version) && sv.satisfies(node.version, adv.vulnerable_versions)) {
+    if (
+      adv &&
+      sv.valid(node.version) &&
+      sv.satisfies(node.version, adv.vulnerable_versions)
+    ) {
       report[node.name] = adv
     }
   }
   return report
 }
 
-const countVuln = (graph: ReturnType<typeof parse>, report: Record<string, Advisory>): number =>
+const countVuln = (
+  graph: ReturnType<typeof parse>,
+  report: Record<string, Advisory>,
+): number =>
   [...graph.nodes()].filter(
-    (n) => report[n.name] && sv.satisfies(n.version, report[n.name].vulnerable_versions),
+    (n) =>
+      report[n.name] &&
+      sv.satisfies(n.version, report[n.name].vulnerable_versions),
   ).length
 
 // Hermetic RegistryAdapter derived from the local advisory cache: each fixable
@@ -65,7 +86,9 @@ const countVuln = (graph: ReturnType<typeof parse>, report: Record<string, Advis
 // the bump happens offline (same fix version as before) and `completeTransitives`
 // has nothing to fetch. Completion itself is covered in lockfile.ts.
 const fixVersionOf = (name: string): string | undefined =>
-  advisories[name] ? sv.minVersion(advisories[name].patched_versions)?.version : undefined
+  advisories[name]
+    ? sv.minVersion(advisories[name].patched_versions)?.version
+    : undefined
 
 const mockRegistry = {
   packument: async (name: string) => {
@@ -86,8 +109,14 @@ const mockRegistry = {
   },
 } as any
 
-const ctxForce = { flags: { silent: true, force: true }, registry: mockRegistry } as unknown as TContext
-const ctxDefault = { flags: { silent: true }, registry: mockRegistry } as unknown as TContext
+const ctxForce = {
+  flags: { silent: true, force: true },
+  registry: mockRegistry,
+} as unknown as TContext
+const ctxDefault = {
+  flags: { silent: true },
+  registry: mockRegistry,
+} as unknown as TContext
 
 // No descriptor (range string) may bind more than one entry — a malformed lock
 // that `yarn install --immutable` rejects. Mirrors the golden guard, applied here
@@ -97,7 +126,12 @@ const duplicateDescriptors = (lock: string): string[] => {
   const seen = new Set<string>()
   const dups = new Set<string>()
   for (const line of lock.split('\n')) {
-    if (/^\s/.test(line) || line.startsWith('#') || !line.trimEnd().endsWith(':')) continue
+    if (
+      /^\s/.test(line) ||
+      line.startsWith('#') ||
+      !line.trimEnd().endsWith(':')
+    )
+      continue
     const header = line.trimEnd().slice(0, -1)
     if (header === '__metadata') continue
     for (const raw of header.split(',')) {
@@ -138,7 +172,9 @@ describe('real-world yarn fixtures', () => {
         // danglers, so `pruneOrphans` must `preserve` them. Guards the redwood-class
         // prune over-aggressiveness.
         const baseDanglers = [...before.nodes()]
-          .filter((n) => before.in(n.id).length === 0 && !targets.includes(n.name))
+          .filter(
+            (n) => before.in(n.id).length === 0 && !targets.includes(n.name),
+          )
           .map((n) => `${n.name}@${n.version}`)
 
         const after = await patch(before, report, ctxForce, fmt)
@@ -147,14 +183,20 @@ describe('real-world yarn fixtures', () => {
         for (const name of targets) {
           const own = nodes.filter((n) => n.name === name)
           // advisory cleared: no vulnerable version survives.
-          expect(own.filter((n) => sv.satisfies(n.version, report[name].vulnerable_versions))).toEqual([])
+          expect(
+            own.filter((n) =>
+              sv.satisfies(n.version, report[name].vulnerable_versions),
+            ),
+          ).toEqual([])
           // cleared by upgrade (a patched version present) or by removal: the
           // offline mock gives fix versions no deps, so when --force co-bumps a
           // package *and* its only consumer, the consumer drops the edge and
           // pruneOrphans retires the now-orphaned target (a valid clear).
           expect(
             own.length === 0 ||
-              own.some((n) => sv.satisfies(n.version, report[name].patched_versions)),
+              own.some((n) =>
+                sv.satisfies(n.version, report[name].patched_versions),
+              ),
           ).toBe(true)
           cleared++
         }
@@ -162,7 +204,10 @@ describe('real-world yarn fixtures', () => {
         const out = format(after, fmt)
         expect([...parse(out, fmt, dir).nodes()].length).toBeGreaterThan(0)
         // descriptor integrity: no range string may bind >1 entry.
-        expect(duplicateDescriptors(out), `${handle}: duplicate descriptor(s)`).toEqual([])
+        expect(
+          duplicateDescriptors(out),
+          `${handle}: duplicate descriptor(s)`,
+        ).toEqual([])
         // dangler preservation: no pre-existing base dangler may be GC'd by prune.
         const afterKeys = new Set(nodes.map((n) => `${n.name}@${n.version}`))
         expect(
@@ -203,7 +248,9 @@ describe('real-world yarn fixtures', () => {
         expect(vAfter).toBeLessThanOrEqual(vBefore)
         progressed += vBefore - vAfter
         // result is still a valid lockfile
-        expect([...parse(format(after, fmt), fmt, dir).nodes()].length).toBeGreaterThan(0)
+        expect(
+          [...parse(format(after, fmt), fmt, dir).nodes()].length,
+        ).toBeGreaterThan(0)
       })
     }
 

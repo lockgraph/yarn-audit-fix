@@ -21,7 +21,8 @@ const graphOf = (nodes: N[], edges: E[]): Graph =>
       edges
         .filter((e) => e.src === id)
         .map((e) => ({ source: e.src, target: e.dst })),
-    byName: (name: string) => nodes.filter((n) => n.name === name).map((n) => n.id),
+    byName: (name: string) =>
+      nodes.filter((n) => n.name === name).map((n) => n.id),
   }) as unknown as Graph
 
 const CWD = '/repo'
@@ -67,7 +68,12 @@ describe('resolveScope', () => {
         devDependencies: { dev: '^1.0.0' },
       }),
     ]
-    const scope = resolveScope({ production: true }, graphOf(nodes, edges), files, CWD)!
+    const scope = resolveScope(
+      { production: true },
+      graphOf(nodes, edges),
+      files,
+      CWD,
+    )!
     expect([...scope].sort()).toEqual(['prod@1', 'shared@1'])
     expect(scope.has('dev@1')).toBe(false)
     expect(scope.has('devonly@1')).toBe(false)
@@ -90,7 +96,12 @@ describe('resolveScope', () => {
         devDependencies: { dev: '^1.0.0' },
       }),
     ]
-    const scope = resolveScope({ workspace: 'root' }, graphOf(nodes, edges), files, CWD)!
+    const scope = resolveScope(
+      { workspace: 'root' },
+      graphOf(nodes, edges),
+      files,
+      CWD,
+    )!
     expect(scope.has('prod@1')).toBe(true)
     expect(scope.has('dev@1')).toBe(true) // dev included — you selected this workspace
   })
@@ -113,8 +124,12 @@ describe('resolveScope', () => {
     ]
     const g = graphOf(nodes, edges)
     // by name
-    expect(resolveScope({ workspace: 'a' }, g, files, CWD)!.has('depa@1')).toBe(true)
-    expect(resolveScope({ workspace: 'a' }, g, files, CWD)!.has('depb@1')).toBe(false)
+    expect(resolveScope({ workspace: 'a' }, g, files, CWD)!.has('depa@1')).toBe(
+      true,
+    )
+    expect(resolveScope({ workspace: 'a' }, g, files, CWD)!.has('depb@1')).toBe(
+      false,
+    )
     // by path glob
     const glob = resolveScope({ workspace: 'packages/b' }, g, files, CWD)!
     expect(glob.has('depb@1')).toBe(true)
@@ -143,7 +158,12 @@ describe('resolveScope', () => {
         devDependencies: { bdev: '^1.0.0' },
       }),
     ]
-    const scope = resolveScope({ workspace: 'a' }, graphOf(nodes, edges), files, CWD)!
+    const scope = resolveScope(
+      { workspace: 'a' },
+      graphOf(nodes, edges),
+      files,
+      CWD,
+    )!
     expect(scope.has('bprod@1')).toBe(true)
     expect(scope.has('bdev@1')).toBe(false) // b's dev tree stays out of a's closure
   })
@@ -163,7 +183,12 @@ describe('resolveScope', () => {
         devDependencies: { devonly: '^1.0.0' },
       }),
     ]
-    const scope = resolveScope({ production: true }, graphOf(nodes, edges), files, CWD)!
+    const scope = resolveScope(
+      { production: true },
+      graphOf(nodes, edges),
+      files,
+      CWD,
+    )!
     expect(scope.has('prod@1.5.0')).toBe(true)
     expect(scope.has('shared@1')).toBe(true)
     expect(scope.has('prod@2.0.0')).toBe(false) // range gate excludes the 2.x line
@@ -194,7 +219,9 @@ describe('resolveScope on a real monorepo lockfile (sequelize)', () => {
   const load = () => {
     const text = fs.readFileSync(path.join(dir, 'yarn.lock'), 'utf8')
     const graph = parse(text, detect(text), { cwd: dir })
-    const root = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
+    const root = JSON.parse(
+      fs.readFileSync(path.join(dir, 'package.json'), 'utf8'),
+    )
     const files = [
       { file: path.join(dir, 'package.json'), manifest: root },
       ...getWorkspaces(dir, root).map((f) => ({
@@ -205,18 +232,29 @@ describe('resolveScope on a real monorepo lockfile (sequelize)', () => {
     return { graph, files }
   }
 
-  it.runIf(hasFixture)('--production is a non-empty strict subset of the graph', () => {
-    const { graph, files } = load()
-    const total = [...graph.nodes()].length
-    const prod = resolveScope({ production: true }, graph, files, dir)!
-    expect(prod.size).toBeGreaterThan(0)
-    expect(prod.size).toBeLessThan(total) // dev-only packages are excluded
-  })
+  it.runIf(hasFixture)(
+    '--production is a non-empty strict subset of the graph',
+    () => {
+      const { graph, files } = load()
+      const total = [...graph.nodes()].length
+      const prod = resolveScope({ production: true }, graph, files, dir)!
+      expect(prod.size).toBeGreaterThan(0)
+      expect(prod.size).toBeLessThan(total) // dev-only packages are excluded
+    },
+  )
 
-  it.runIf(hasFixture)('--workspace=@sequelize/core scopes to that package', () => {
-    const { graph, files } = load()
-    const core = resolveScope({ workspace: '@sequelize/core' }, graph, files, dir)!
-    expect(core.size).toBeGreaterThan(0)
-    expect(core.size).toBeLessThan([...graph.nodes()].length)
-  })
+  it.runIf(hasFixture)(
+    '--workspace=@sequelize/core scopes to that package',
+    () => {
+      const { graph, files } = load()
+      const core = resolveScope(
+        { workspace: '@sequelize/core' },
+        graph,
+        files,
+        dir,
+      )!
+      expect(core.size).toBeGreaterThan(0)
+      expect(core.size).toBeLessThan([...graph.nodes()].length)
+    },
+  )
 })

@@ -14,7 +14,9 @@ describe('deferredReasons', () => {
   })
 
   it('is empty when no diagnostic carries a reason', () => {
-    expect(deferredReasons([{}, { data: {} }, { data: { reason: 42 } }])).toBe('')
+    expect(deferredReasons([{}, { data: {} }, { data: { reason: 42 } }])).toBe(
+      '',
+    )
   })
 
   it('skips diagnostics without a reason', () => {
