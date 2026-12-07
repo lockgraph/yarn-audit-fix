@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { getWorkspaces, readJson, attempt } from '../util'
+import { getWorkspaces, readJson, attempt, workspacePatterns } from '../util'
 
 /** A manifest file whose direct-dep ranges the gate consults, paired with its
  *  parsed content. `file` is where a --force rewrite lands. */
@@ -68,9 +68,51 @@ export const manifestsByWorkspace = (
   const out: Record<string, Record<string, any>> = {}
   for (const { file, manifest } of collectManifestFiles(cwd, rootManifest)) {
     const key = workspaceKey(file, cwd)
-    if (key !== undefined) out[key] = manifest
+    if (key !== undefined) out[key] = anchorManifest(manifest, key === '')
+  }
+  // The root is not a workspace in yarn v1, so a member may carry the root's own name
+  // (cypress: `/` and `cli/` are both `cypress`) and every `cypress@…` descriptor then
+  // resolves to the member. lockgraph keys root and members by name@version, so the
+  // two would collide; anchor the root nameless, as yarn itself treats it.
+  const root = out['']
+  if (
+    root?.name !== undefined &&
+    Object.entries(out).some(([k, m]) => k !== '' && m?.name === root.name)
+  ) {
+    const { name: _, ...nameless } = root
+    out[''] = nameless
   }
   return out
+}
+
+/**
+ * A manifest as yarn v1 reads it for the lock, in the shape lockgraph accepts.
+ *
+ * - `workspaces`: lockgraph takes only `string[]` or `{ packages: string[] }` and throws
+ *   on anything else, while yarn v1 also allows `{ nohoist }` with no `packages`
+ *   (common on members of big monorepos). nohoist shapes node_modules, never the lock,
+ *   so hand over just the globs: a plain list, or no field when there are none.
+ * - `resolutions`: yarn v1 honours them in the root manifest only and ignores a
+ *   member's. Anchored, lockgraph would apply a member's too and rebind descriptors
+ *   yarn left alone (a member pinning `semver: ^7` wrote `semver@^7.0.0` into the 5.x
+ *   entry), so only the root keeps them.
+ */
+const anchorManifest = (
+  manifest: Record<string, any>,
+  isRoot: boolean,
+): Record<string, any> => {
+  if (
+    manifest?.workspaces === undefined &&
+    (isRoot || manifest?.resolutions === undefined)
+  )
+    return manifest
+  const { workspaces: _w, resolutions, ...rest } = manifest
+  const patterns = workspacePatterns(manifest)
+  return {
+    ...rest,
+    ...(patterns.length > 0 ? { workspaces: patterns } : {}),
+    ...(isRoot && resolutions !== undefined ? { resolutions } : {}),
+  }
 }
 
 export const manifestDirectRanges = (
