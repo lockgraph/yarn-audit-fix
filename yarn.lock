@@ -2371,19 +2371,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lockgraph@npm:^0.9.0":
-  version: 0.9.0
-  resolution: "lockgraph@npm:0.9.0"
+"lockgraph@npm:^0.9.1":
+  version: 0.9.1
+  resolution: "lockgraph@npm:0.9.1"
   dependencies:
     node-fetch-native: "npm:^1.6.7"
-    pako: "npm:^3.0.1"
-    semver: "npm:^7.8.5"
+    pako: "npm:^3.0.3"
+    semver: "npm:^7.8.6"
   peerDependencies:
     "@yarnpkg/libzip": ">=3.0.0"
   peerDependenciesMeta:
     "@yarnpkg/libzip":
       optional: true
-  checksum: 10c0/fec81616f73538daf0f5a97f05f6ee79444ebf6d24b5bc82d71640df9d731a256adc8bf1aa44cedfe4f7040b38a60f704657680345dc7a3bd17408a5658372bd
+  checksum: 10c0/78926aab17a05f4ee80e28d8d87439f6c6113e4ead373512570203dbc0fa018ae2a372d84f92bcd57bf6970061cd9f99ecd452776a99655e66be2970c3858a39
   languageName: node
   linkType: hard
 
@@ -2709,10 +2709,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pako@npm:^3.0.1":
-  version: 3.0.1
-  resolution: "pako@npm:3.0.1"
-  checksum: 10c0/1292b2ffcbdf42f95be5519ffc11c4cb8daf065f7681936a5b0fe2028753396fbaea0c22cb22e54a4f12bb0c3217513f6b2261fa77e4dbf8c9bd76efe3eca2cc
+"pako@npm:^3.0.3":
+  version: 3.0.3
+  resolution: "pako@npm:3.0.3"
+  checksum: 10c0/556ce60a9232817719a5f80ba77c9facc5741007a27e369305c6c4c3e0f32d700bd394f1d303d29032871b5dde81e3f74574a5834bfafa005f019e964d731dac
   languageName: node
   linkType: hard
 
@@ -3115,6 +3115,15 @@ __metadata:
   bin:
     semver: bin/semver.js
   checksum: 10c0/b1f3127a5be8125a94f37188b361c212466c292c6910adce3ec106cff5dc211ccaedc4739c11bb70fda59d6fc1f040a9bca289f4e093451521a2372e5231fe0c
+  languageName: node
+  linkType: hard
+
+"semver@npm:^7.8.6":
+  version: 7.8.6
+  resolution: "semver@npm:7.8.6"
+  bin:
+    semver: bin/semver.js
+  checksum: 10c0/bf0a4d16eb067e5391323649e46b4a268644d7f8ee88e37c7668d35e861ec145b6e7df576d898007fc0d9a2cedcbc33f71460aa3bbea18eedfa5af58c064d7fe
   languageName: node
   linkType: hard
 
@@ -3767,7 +3776,7 @@ __metadata:
     esbuild: "npm:^0.28.2"
     esbuild-node-externals: "npm:^2.0.0"
     fast-glob: "npm:^3.3.3"
-    lockgraph: "npm:^0.9.0"
+    lockgraph: "npm:^0.9.1"
     minimist: "npm:^1.2.8"
     mkdirp: "npm:^3.0.1"
     oxlint: "npm:^1.80.0"
