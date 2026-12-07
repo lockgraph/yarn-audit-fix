@@ -48,14 +48,16 @@ __metadata:
   linkType: hard
 
 "lodash@npm:4.17.20":
-  version: 4.18.0
-  resolution: "lodash@npm:4.18.0"
+  version: 4.17.20
+  resolution: "lodash@npm:4.17.20"
+  checksum: 10c0/faec37cb9f161b766bdc078a1356a07b9eaaa867796dd2520a407fe0a6a6d7be031e8f228f0cf3d305095703ee40258616c870b8d17dcdcb16f745bf31e8c3c2
   languageName: node
   linkType: hard
 
 "minimist@npm:1.2.5":
-  version: 1.2.6
-  resolution: "minimist@npm:1.2.6"
+  version: 1.2.5
+  resolution: "minimist@npm:1.2.5"
+  checksum: 10c0/c143b0c199af4df7a55c7a37b6465cdd438acdc6a3a345ba0fe9d94dfcc2042263f650879bc73be607c843deeaeaadf39c864e55bc6d80b36a025eca1a062ee7
   languageName: node
   linkType: hard
 

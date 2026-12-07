@@ -1,8 +1,9 @@
 import sv from 'semver'
 
-import { modify } from 'lockgraph'
-import type { FormatId, Graph, NodeId } from 'lockgraph'
+import { complete, modify } from 'lockgraph'
+import type { Graph, NodeId } from 'lockgraph'
 
+import type { ApplyDeps } from './apply'
 import type { Ledger, Plan } from './report'
 import { workspaceKey } from './manifest'
 
@@ -43,27 +44,49 @@ export const gateByManifest = (
   // validRange guard; `*` admits every fix so it never trips.
   const gatedPlans: Plan[] = []
   for (const p of plans) {
-    // Every declaration (root + workspaces) whose declared range can't admit the
-    // fix — a semver-major bump outside a `^`/exact pin, in any manifest.
+    // A declaration blocks THIS plan only if it is what binds one of the plan's
+    // vulnerable versions — a package can be locked at several majors, and `debug ^4.3.4`
+    // has nothing to do with the 2.x node's fix — and the fix falls outside it. A
+    // declaration already above the fix never blocks: widening it would lower it.
     const blocking = (directRanges.get(p.name) ?? []).filter(
-      (d) => sv.validRange(d.range) && !sv.satisfies(p.fix, d.range),
+      (d) =>
+        sv.validRange(d.range) &&
+        p.froms.some((f) => sv.satisfies(f.version, d.range)) &&
+        !sv.satisfies(p.fix, d.range) &&
+        sv.gt(p.fix, sv.minVersion(d.range) ?? '0.0.0'),
     )
     if (blocking.length > 0) {
       if (!flags.force) {
         manifestPinned.set(p.name, blocking)
         continue
       }
-      for (const d of blocking)
-        manifestEdits.push({
-          name: p.name,
-          from: d.range,
-          to: widenRange(d.range, p.fix),
-          file: d.file,
-        })
+      for (const d of blocking) recordEdit(manifestEdits, p.name, d, p.fix)
     }
     gatedPlans.push(p)
   }
   return gatedPlans
+}
+
+/**
+ * One edit per declaration (file + name), from its ORIGINAL range to the highest fix any
+ * plan needs. The rounds re-plan against the same manifest data, so without this a range
+ * moved in round one (`^18` → `^20`) got a second edit (`^18` → `^21.2.20`) whose `from`
+ * no longer matched what was written.
+ */
+const recordEdit = (
+  edits: TManifestEdit[],
+  name: string,
+  d: { range: string; file: string },
+  fix: string,
+): void => {
+  const to = widenRange(d.range, fix)
+  const prev = edits.find((e) => e.file === d.file && e.name === name)
+  if (!prev) {
+    edits.push({ name, from: d.range, to, file: d.file })
+    return
+  }
+  if (sv.gt(sv.minVersion(to) ?? '0.0.0', sv.minVersion(prev.to) ?? '0.0.0'))
+    prev.to = to
 }
 
 /**
@@ -83,10 +106,13 @@ export const gateByManifest = (
 export const retargetDeclarations = async (
   graph: Graph,
   edits: readonly TManifestEdit[],
-  target: FormatId,
+  deps: ApplyDeps,
   cwd: string | undefined,
 ): Promise<Graph> => {
+  const { target, registry, overrideList, onCompletionDiag } = deps
   let next = graph
+  const added = new Set<NodeId>()
+  const orphaned = new Set<NodeId>()
   for (const edit of edits) {
     const parent = declaringNode(next, edit.file, cwd)
     if (parent === undefined) continue
@@ -102,8 +128,21 @@ export const retargetDeclarations = async (
       { target },
     )
     next = res.graph
+    res.frontier.added.forEach((id) => added.add(id))
+    res.frontier.orphaned.forEach((id) => orphaned.add(id))
   }
-  return next
+  // Moving a declaration can strand the node it used to bind; the apply phase already ran
+  // its own prune, so sweep what retargeting left, as `modify`'s frontier documents.
+  if (added.size === 0 && orphaned.size === 0) return next
+  const completion = await complete(next, {
+    target,
+    sources: { packuments: [registry] },
+    seed: { added, orphaned },
+    overrides: overrideList,
+    pruneOrphans: true,
+    onDiagnostic: onCompletionDiag,
+  })
+  return completion.graph
 }
 
 /** The root/workspace node that owns a manifest file, found by its `workspacePath`. */

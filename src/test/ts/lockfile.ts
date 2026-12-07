@@ -500,7 +500,11 @@ snapshots:
     expect(excluded).not.toContain('version "2.0.0"')
   })
 
-  it('skips a fix that breaks a surviving consumer range unless --force', async () => {
+  // A transitive consumer's range lives in a published package nobody can rewrite. Binding
+  // `vuln@^1.0.0` to 2.0.0 leaves an entry yarn v1 rejects ("Lockfile has incorrect entry
+  // … Ignoring it", measured with 1.22.22) and re-resolves, undoing the fix — so the bump
+  // is withheld even under --force when no parent raise clears it.
+  it('skips a fix that breaks a surviving consumer range, even under --force', async () => {
     const spec = {
       vuln: { '1.0.0': {}, '2.0.0': {} },
       consumer: { '1.0.0': {} },
@@ -511,14 +515,32 @@ snapshots:
       { id: 'vuln@^1.0.0', version: '1.0.0' },
     ])
 
-    // default: consumer still wants vuln@^1.0.0 → cross-major bump skipped
+    for (const flags of [{ silent: true }, { silent: true, force: true }]) {
+      const out = await run(lf, report, flags, spec)
+      expect(out).toContain('version "1.0.0"')
+      expect(out).not.toContain('version "2.0.0"')
+    }
+  })
+
+  // What --force does cross for a transitive fix: the parent's major. Raising the
+  // consumer to 2.0.0 (which wants vuln@^2.0.0) lands the fix inside every range.
+  it('--force lets a parent raise cross a major so the fix lands in range', async () => {
+    const spec = {
+      vuln: { '1.0.0': {}, '2.0.0': {} },
+      consumer: { '1.0.0': { vuln: '^1.0.0' }, '2.0.0': { vuln: '^2.0.0' } },
+    }
+    const report = { vuln: advisory('<2.0.0', '>=2.0.0') }
+    const lf = lock([
+      { id: 'consumer@^1.0.0', version: '1.0.0', deps: { vuln: '^1.0.0' } },
+      { id: 'vuln@^1.0.0', version: '1.0.0' },
+    ])
+
     const guarded = await run(lf, report, { silent: true }, spec)
-    expect(guarded).toContain('version "1.0.0"')
     expect(guarded).not.toContain('version "2.0.0"')
 
-    // --force: gate bypassed
     const forced = await run(lf, report, { silent: true, force: true }, spec)
-    expect(forced).toContain('version "2.0.0"')
+    expect(forced).toMatch(/^"?vuln@\^2\.0\.0"?:\n {2}version "2\.0\.0"/m)
+    expect(forced).not.toMatch(/^"?vuln@\^1\.0\.0"?:/m)
   })
 
   // The planned fix is only a floor: a bumped parent re-derives its dep edge and the
@@ -1078,17 +1100,13 @@ snapshots:
       )
 
       expect(c.manifestEdits ?? []).toEqual([]) // nothing to write
-      // `core@2.0.0` landed and pulled helpers@3.0.0; the planned helpers 2.0.0 did not.
+      // `core@2.0.0` landed and pulled helpers@3.0.0; the planned helpers 2.0.0 did not,
+      // and the vulnerable helpers@1.0.0 is gone with the closure core left behind.
       const helperVersions = out
         .split('\n\n')
         .filter((b) => b.startsWith('helpers@') || b.startsWith('"helpers@'))
         .map((b) => /version "([^"]+)"/.exec(b)?.[1])
-      expect(helperVersions).not.toContain('2.0.0')
-      expect(c.summary?.skipped).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ reason: 'superseded' }),
-        ]),
-      )
+      expect(helperVersions).toEqual(['3.0.0'])
     })
 
     it('preserves the pin operator in the rewrite (~4.17.0 → ~4.18.0)', async () => {

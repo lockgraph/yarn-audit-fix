@@ -238,12 +238,7 @@ export const _patch = async (
   // declarations along so yarn doesn't re-resolve and reject the result. After the apply
   // phase the bumped version is already in the graph, so each declaration binds to it at
   // once — no pending state, no second completion.
-  graph = await retargetDeclarations(
-    graph,
-    manifestEdits,
-    lockfileType as FormatId,
-    ctx.cwd,
-  )
+  graph = await retargetDeclarations(graph, manifestEdits, applyDeps, ctx.cwd)
 
   // Report what the user GETS, not what we asked for: the planned fix is a floor,
   // and completion resolves each descriptor to the highest match — so `^1.1.18`

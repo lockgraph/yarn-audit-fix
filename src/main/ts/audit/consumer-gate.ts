@@ -35,11 +35,15 @@ const consumersBrokenBy = async (
   bumped: ReadonlyMap<NodeId, Plan>,
   declaredRange: DeclaredRange,
   name: string,
+  rewritten: ReadonlySet<string>,
 ): Promise<Blocker[]> => {
   const blockers: Blocker[] = []
   for (const edge of graph.in(from.id)) {
     const node = graph.getNode(edge.source)
     if (!node) continue
+    // A root/workspace declaration the manifest gate rewrites under --force (and that
+    // retargeting moves in the lock) cannot block; one it did not rewrite still does.
+    if (node.workspacePath !== undefined && rewritten.has(name)) continue
     const planned = bumped.get(edge.source)
     // What this consumer will still ask for once the run is done. Undefined from a planned
     // version means the dep leaves its closure altogether, so the exemption holds.
@@ -78,6 +82,7 @@ const reducePlan = async (
   p: Plan,
   bumped: ReadonlyMap<NodeId, Plan>,
   declaredRange: DeclaredRange,
+  rewritten: ReadonlySet<string>,
 ): Promise<{ ok: Plan['froms']; blocked: Map<string, Blocker[]> }> => {
   const blocked = new Map<string, Blocker[]>()
   const ok: Plan['froms'] = []
@@ -89,6 +94,7 @@ const reducePlan = async (
       bumped,
       declaredRange,
       p.name,
+      rewritten,
     )
     if (blockers.length > 0) blocked.set(f.version, blockers)
     else ok.push(f)
@@ -177,8 +183,15 @@ const gateOne = async (
   declaredRange: DeclaredRange,
   raise: RaiseDeps,
   raised: Ledger['raised'],
+  rewritten: ReadonlySet<string>,
 ): Promise<Outcome> => {
-  const { ok, blocked } = await reducePlan(graph, p, bumped, declaredRange)
+  const { ok, blocked } = await reducePlan(
+    graph,
+    p,
+    bumped,
+    declaredRange,
+    rewritten,
+  )
   if (ok.length === p.froms.length) return { kind: 'kept', plan: p }
   const added = await raisePinners(graph, blocked, p.name, p.fix, raise, raised)
   if (added.length > 0) return { kind: 'raised', plan: p, added }
@@ -206,6 +219,8 @@ const onePass = async (
   const kept: Plan[] = []
   const added: Plan[] = []
   let shrank = false
+  // names whose root/workspace declarations the manifest gate rewrites (--force only)
+  const rewritten = new Set(ledger.manifestEdits.map((e) => e.name))
   for (const p of survivors) {
     const out = await gateOne(
       graph,
@@ -214,6 +229,7 @@ const onePass = async (
       declaredRange,
       raise,
       ledger.raised,
+      rewritten,
     )
     if (out.kind === 'kept') kept.push(out.plan)
     else if (out.kind === 'raised') {
@@ -255,12 +271,18 @@ const record = (
 export const gateByConsumers = async (
   graph: Graph,
   gatedPlans: readonly Plan[],
-  flags: TContext['flags'],
+  _flags: TContext['flags'],
   ledger: Ledger,
   declaredRange: DeclaredRange,
   raise: RaiseDeps,
 ): Promise<Plan[]> => {
-  if (flags.force) return [...gatedPlans]
+  // `--force` crosses a range only where it can rewrite it: a root/workspace declaration
+  // (the manifest gate widens it in package.json, retargeting moves the lock with it).
+  // A transitive consumer's range lives in a published package; binding past it leaves an
+  // entry yarn v1 rejects ("Lockfile has incorrect entry … Ignoring it") and re-resolves,
+  // undoing the fix. So the gate runs under `--force` too — a parent raise may cross a
+  // major there — and what no raise clears is withheld and reported, as without it.
+  // (Only declarations the manifest gate rewrote are exempt, see `consumersBrokenBy`.)
   let survivors: Plan[] = [...gatedPlans]
   for (let round = 0; round <= gatedPlans.length * 2 + 2; round++) {
     const { kept, added, shrank } = await onePass(

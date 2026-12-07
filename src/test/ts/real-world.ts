@@ -144,15 +144,37 @@ const duplicateDescriptors = (lock: string): string[] => {
   return [...dups]
 }
 
+// Descriptors whose plain semver range their entry's version does not satisfy (yarn v1
+// rejects such an entry; berry keys are `name@npm:range`). Aliases / tags / urls skipped.
+const unsatisfiedDescriptors = (lock: string): string[] => {
+  const out: string[] = []
+  for (const block of lock.split('\n\n')) {
+    const header = block.split('\n').find((l) => /^[^\s#].*:$/.test(l))
+    const version = /^ {2}version:? "?([^"\s]+)"?$/m.exec(block)?.[1]
+    if (!header || !version || !sv.valid(version)) continue
+    for (const raw of header.slice(0, -1).split(',')) {
+      const d = raw.trim().replace(/^"|"$/g, '')
+      let range = d.slice(d.indexOf('@', 1) + 1)
+      if (range.startsWith('npm:')) range = range.slice(4)
+      if (range.includes('@') || !sv.validRange(range)) continue
+      if (!sv.satisfies(version, range, { includePrerelease: true }))
+        out.push(d)
+    }
+  }
+  return out
+}
+
 describe('real-world yarn fixtures', () => {
   it('the corpus is present', () => {
     expect(lockfiles.length).toBeGreaterThan(0)
   })
 
-  // yaf's own modification (graph edge-redirect patch). --force bypasses the
-  // compat gate, so every matched vulnerability must be cleared. offline
-  // (bins:{} → minVersion) keeps the resolved fix deterministic.
-  describe('patch clears cached advisories (--force)', () => {
+  // yaf's own modification (graph edge-redirect patch) under --force. --force crosses
+  // the project's own declarations and lets a parent raise cross a major, but never
+  // binds a transitive descriptor outside its range (yarn v1 rejects that entry and
+  // re-resolves), so a vulnerability is either cleared or withheld AND reported.
+  // offline (bins:{} → minVersion) keeps the resolved fix deterministic.
+  describe('patch clears or reports cached advisories (--force)', () => {
     let exercised = 0
     let cleared = 0
 
@@ -180,14 +202,20 @@ describe('real-world yarn fixtures', () => {
         const after = await patch(before, report, ctxForce, fmt)
         const nodes = [...after.nodes()]
 
+        const reported = (ctxForce.summary?.skipped ?? []).map((s) => s.package)
         for (const name of targets) {
           const own = nodes.filter((n) => n.name === name)
-          // advisory cleared: no vulnerable version survives.
-          expect(
-            own.filter((n) =>
-              sv.satisfies(n.version, report[name].vulnerable_versions),
-            ),
-          ).toEqual([])
+          const left = own.filter((n) =>
+            sv.satisfies(n.version, report[name].vulnerable_versions),
+          )
+          if (left.length > 0) {
+            // withheld: every vulnerable version left in the lock is reported.
+            expect(
+              reported.some((p) => p === name || p.startsWith(`${name}@`)),
+              `${handle}: ${name} left vulnerable but not reported`,
+            ).toBe(true)
+            continue
+          }
           // cleared by upgrade (a patched version present) or by removal: the
           // offline mock gives fix versions no deps, so when --force co-bumps a
           // package *and* its only consumer, the consumer drops the edge and
@@ -203,11 +231,22 @@ describe('real-world yarn fixtures', () => {
 
         const out = format(after, fmt)
         expect([...parse(out, fmt, dir).nodes()].length).toBeGreaterThan(0)
-        // descriptor integrity: no range string may bind >1 entry.
+        // descriptor integrity: no range string may bind >1 entry, and none may bind a
+        // version outside its range that the input did not already.
         expect(
           duplicateDescriptors(out),
           `${handle}: duplicate descriptor(s)`,
         ).toEqual([])
+        // Baseline: the input as lockgraph round-trips it. A snapshot can already hold a
+        // dangling requirement (react's `pretty-format` wants react-is@^18.0.0, which no
+        // entry answers) that the round-trip binds on its own — not yaf's doing.
+        const baseline = unsatisfiedDescriptors(
+          format(parse(raw, fmt, dir), fmt),
+        )
+        const fresh = unsatisfiedDescriptors(out).filter(
+          (d) => !baseline.includes(d),
+        )
+        expect(fresh, `${handle}: descriptors bound out of range`).toEqual([])
         // dangler preservation: no pre-existing base dangler may be GC'd by prune.
         const afterKeys = new Set(nodes.map((n) => `${n.name}@${n.version}`))
         expect(
