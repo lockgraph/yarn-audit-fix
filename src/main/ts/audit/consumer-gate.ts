@@ -5,7 +5,7 @@ import type { Graph, NodeId } from 'lockgraph'
 import type { TContext } from '../ifaces'
 import { fromRangeOf, normalizeRange } from './plan'
 import { type Pinner, type RaiseDeps, raiseFor } from './raise'
-import type { Ledger, Plan } from './report'
+import type { ConsumerRemedy, Ledger, Plan } from './report'
 
 /** What a published version declares for one of its deps (from its packument). */
 export type DeclaredRange = (
@@ -14,8 +14,11 @@ export type DeclaredRange = (
   dep: string,
 ) => Promise<string | undefined>
 
-/** A consumer whose declared range the fix falls outside of, and why it says so. */
-type Blocker = { pinner: Pinner; range: string; why: string }
+/**
+ * A consumer whose declared range the fix falls outside of, and why it says so. `direct`
+ * marks a root/workspace declaration; the rest are published packages' own ranges.
+ */
+type Blocker = { pinner: Pinner; range: string; why: string; direct: boolean }
 
 /**
  * Consumers whose declared range the fix would fall outside of, for ONE vulnerable
@@ -53,7 +56,15 @@ const consumersBrokenBy = async (
     if (planned && declared === undefined) continue
     const range = normalizeRange(declared)
     if (range && !sv.satisfies(fix, range))
-      blockers.push(blockerFor(edge.source, node, planned, String(declared)))
+      blockers.push(
+        blockerFor(
+          edge.source,
+          node,
+          planned,
+          String(declared),
+          node.workspacePath !== undefined,
+        ),
+      )
   }
   return blockers
 }
@@ -63,6 +74,7 @@ const blockerFor = (
   node: { name: string; version: string },
   planned: Plan | undefined,
   declared: string,
+  direct: boolean,
 ): Blocker => ({
   pinner: {
     id,
@@ -74,6 +86,7 @@ const blockerFor = (
   why: planned
     ? `${planned.name}@${planned.fix} still wants "${declared}"`
     : `${id} wants "${declared}"`,
+  direct,
 })
 
 /** One gate pass over a plan: which of its nodes survive, and what blocks the rest. */
@@ -173,7 +186,12 @@ const mergePlans = (
 type Outcome =
   | { kind: 'kept'; plan: Plan }
   | { kind: 'raised'; plan: Plan; added: Plan[] }
-  | { kind: 'reduced'; plan?: Plan; blocked: Map<string, Blocker[]> }
+  | {
+      kind: 'reduced'
+      plan?: Plan
+      blocked: Map<string, Blocker[]>
+      remedies: Map<string, ConsumerRemedy>
+    }
 
 /** Gate one plan: keep it, keep it behind a parent raise, or reduce/withdraw it. */
 const gateOne = async (
@@ -195,6 +213,12 @@ const gateOne = async (
   if (ok.length === p.froms.length) return { kind: 'kept', plan: p }
   const added = await raisePinners(graph, blocked, p.name, p.fix, raise, raised)
   if (added.length > 0) return { kind: 'raised', plan: p, added }
+  const remedies = new Map<string, ConsumerRemedy>()
+  for (const [version, blockers] of blocked)
+    remedies.set(
+      version,
+      await remedyFor(graph, blockers, p.name, p.fix, raise),
+    )
   return {
     kind: 'reduced',
     plan:
@@ -202,7 +226,34 @@ const gateOne = async (
         ? { ...p, froms: ok, fromRange: fromRangeOf(ok) }
         : undefined,
     blocked,
+    remedies,
   }
+}
+
+/**
+ * What would clear a withheld line, so the report only suggests what works. `--force`
+ * crosses a published package's range only by raising that package across a major, so
+ * without it each such pinner is probed with the raise `--force` would try; under it the
+ * raise has already failed. A root/workspace blocker is one the manifest gate does not
+ * rewrite (it would have, and exempted it, under `--force`), so it stays either way.
+ */
+const remedyFor = async (
+  graph: Graph,
+  blockers: readonly Blocker[],
+  name: string,
+  fix: string,
+  raise: RaiseDeps,
+): Promise<ConsumerRemedy> => {
+  for (const b of blockers) {
+    if (b.direct) continue
+    if (raise.force) return 'dependency'
+    const forced = await raiseFor(graph, b.pinner, name, fix, {
+      ...raise,
+      force: true,
+    })
+    if (forced === undefined) return 'dependency'
+  }
+  return blockers.some((b) => b.direct) ? 'manifest' : 'force'
 }
 
 /** One sweep over the surviving plans: what to keep, what a raise added, did it shrink. */
@@ -237,7 +288,7 @@ const onePass = async (
       added.push(...out.added)
     } else {
       shrank = true
-      record(ledger, p, out.blocked)
+      record(ledger, p, out.blocked, out.remedies)
       if (out.plan) kept.push(out.plan)
     }
   }
@@ -249,16 +300,17 @@ const record = (
   ledger: Ledger,
   p: Plan,
   blocked: Map<string, Blocker[]>,
+  remedies: ReadonlyMap<string, ConsumerRemedy>,
 ): void => {
   for (const [version, blockers] of blocked)
-    ledger.incompatible.set(
-      `${p.name}@${version} → ${p.fix}`,
-      new Set(blockers.map((b) => b.why)),
-    )
+    ledger.incompatible.set(`${p.name}@${version} → ${p.fix}`, {
+      consumers: new Set(blockers.map((b) => b.why)),
+      remedy: remedies.get(version) ?? 'dependency',
+    })
 }
 
 /**
- * Pass 2 — a fix must fit every surviving consumer's declared range (unless `--force`).
+ * Pass 2 — a fix must fit every surviving consumer's declared range, `--force` or not.
  * When it doesn't, try raising the parent that pins it (npm parity: never break a pin,
  * but do move the parent); only if that fails is the fix skipped and attributed.
  *

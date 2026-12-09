@@ -819,7 +819,9 @@ snapshots:
     expect(out).toMatch(/up@1\.0\.0 → 1\.5\.0/)
     expect(out).toMatch(/Excluded \(per --exclude\): exme@1\.0\.0/)
     expect(out).toMatch(/No fix available: nofixme/)
-    expect(out).toMatch(/Skipped \(fix breaks/)
+    // consumer@1.0.0 has no later version to raise to, so --force can't apply it either.
+    expect(out).toMatch(/Skipped \(a dependency's range excludes the fix/)
+    expect(out).not.toMatch(/re-run with --force to apply/)
     expect(out).toMatch(/skipme@1\.0\.0 → 2\.0\.0/)
   })
 

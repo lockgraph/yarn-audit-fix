@@ -145,7 +145,7 @@ export const _patch = async (
   const excludeRules = parsePackageRules(flags.exclude)
   const excluded = new Set<string>()
   const noFix = new Set<string>()
-  const incompatible = new Map<string, Set<string>>()
+  const incompatible: Ledger['incompatible'] = new Map()
   // A root override/resolution the fix can't satisfy is authoritative: mirror
   // `npm audit fix --force`, which leaves such a pin untouched (never rewrites it)
   // and leaves the package flagged. spec → the pinned target (for the report).

@@ -63,13 +63,26 @@ export type ConstraintSkip = {
   }[]
 }
 
+/**
+ * What a user can do about a fix the consumer gate withheld:
+ * - `force`: re-run with `--force`; a parent raise across a major clears it.
+ * - `dependency`: a published package pins it, and no raise of that package within the
+ *   ranges pointing at it lifts the pin — `--force` never rewrites a published range.
+ * - `manifest`: a root/workspace declaration `--force` can't rewrite (not a range the
+ *   manifest gate edits).
+ */
+export type ConsumerRemedy = 'force' | 'dependency' | 'manifest'
+
+/** A withheld fix line: who blocks it, and what would clear it. */
+export type ConsumerSkip = { consumers: Set<string>; remedy: ConsumerRemedy }
+
 /** Everything the patch decided NOT to do, and why — the ledgers the report reads. */
 export type Ledger = {
   excluded: Set<string>
   noFix: Set<string>
   scopeSkipped: Set<string>
   pinned: Map<string, string>
-  incompatible: Map<string, Set<string>>
+  incompatible: Map<string, ConsumerSkip>
   manifestPinned: Map<string, { range: string; file: string }[]>
   constraintSkipped: Map<string, ConstraintSkip>
   manifestEdits: TManifestEdit[]

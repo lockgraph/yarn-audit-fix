@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import type { Ledger } from './report'
+import type { ConsumerRemedy, Ledger } from './report'
 import { TContext } from '../ifaces'
 
 /** Where a manifest lives, relative to cwd — omitted for the root package.json. */
@@ -10,18 +10,33 @@ const manifestWhere = (file: string, cwd?: string): string => {
   return rel === 'package.json' || rel === '' ? '' : ` in ${rel}`
 }
 
-/** The fix falls outside a surviving consumer's declared range. */
+/**
+ * The fix falls outside a surviving consumer's declared range. Grouped by what clears it,
+ * so `--force` is only suggested where it would actually apply the fix.
+ */
+const CONSUMER_SKIP_HEADERS: Record<ConsumerRemedy, string> = {
+  force:
+    "Skipped (fix breaks a consumer's declared range; re-run with --force to apply):",
+  dependency:
+    "Skipped (a dependency's range excludes the fix; --force can't change that — upgrade that dependency or add a `resolutions` entry):",
+  manifest:
+    "Skipped (a package.json range excludes the fix and yaf can't rewrite it; widen it yourself):",
+}
+
 export const printConsumerSkips = (
   warn: (s: string) => void,
   incompatible: Ledger['incompatible'],
 ): void => {
-  if (incompatible.size === 0) return
-  warn(
-    "Skipped (fix breaks a consumer's declared range; re-run with --force to apply):",
-  )
-  for (const [spec, consumers] of [...incompatible].sort()) {
-    warn(`  ${spec}`)
-    for (const c of [...consumers].sort()) warn(`    - ${c}`)
+  for (const remedy of ['force', 'dependency', 'manifest'] as const) {
+    const lines = [...incompatible]
+      .filter(([, s]) => s.remedy === remedy)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    if (lines.length === 0) continue
+    warn(CONSUMER_SKIP_HEADERS[remedy])
+    for (const [spec, { consumers }] of lines) {
+      warn(`  ${spec}`)
+      for (const c of [...consumers].sort()) warn(`    - ${c}`)
+    }
   }
 }
 
