@@ -1,3 +1,8 @@
+## [11.1.3](https://github.com/lockgraph/yarn-audit-fix/compare/v11.1.2...v11.1.3) (2026-12-09)
+
+### Fixes & improvements
+* fix: only suggest --force for consumer skips it would apply ([92b9bb8](https://github.com/lockgraph/yarn-audit-fix/commit/92b9bb824ab7b6ce6ca2ddc8600a547f1fc31582))
+
 ## [11.1.2](https://github.com/lockgraph/yarn-audit-fix/compare/v11.1.1...v11.1.2) (2026-12-07)
 
 ### Fixes & improvements
