@@ -205,7 +205,7 @@ describe('auditViaRegistry', () => {
         ctx({ fetch: fetchReturning({}, false, 500) }),
         'yarn-classic',
       ),
-    ).rejects.toThrow(/audit: 500/)
+    ).rejects.toMatchObject({ code: 'REGISTRY_UNAVAILABLE' })
   })
 
   it('respects --audit-level (filters low-severity advisories)', async () => {

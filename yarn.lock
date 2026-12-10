@@ -2371,9 +2371,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lockgraph@npm:^0.9.3":
-  version: 0.9.3
-  resolution: "lockgraph@npm:0.9.3"
+"lockgraph@npm:^0.10.0":
+  version: 0.10.0
+  resolution: "lockgraph@npm:0.10.0"
   dependencies:
     node-fetch-native: "npm:^1.6.7"
     pako: "npm:^3.0.3"
@@ -2383,7 +2383,7 @@ __metadata:
   peerDependenciesMeta:
     "@yarnpkg/libzip":
       optional: true
-  checksum: 10c0/cec8eee6fca0be5f8b696b0f11ffb456349db74522eefcdb54b7acc3393188a9ceb3cdb14d15733632115512f26c8337d33b1c549fc846a60524d8d781e7b017
+  checksum: 10c0/aab361989a121f43e1ad4a4190b4119956f28600e9049796772e33bab1109a3fadb273b074d259c045b4a95161c73fb8e76fd7d1c220589a4dbc6e8d58815ccc
   languageName: node
   linkType: hard
 
@@ -3776,7 +3776,7 @@ __metadata:
     esbuild: "npm:^0.28.2"
     esbuild-node-externals: "npm:^2.0.0"
     fast-glob: "npm:^3.3.3"
-    lockgraph: "npm:^0.9.3"
+    lockgraph: "npm:^0.10.0"
     minimist: "npm:^1.2.8"
     mkdirp: "npm:^3.0.1"
     oxlint: "npm:^1.80.0"
