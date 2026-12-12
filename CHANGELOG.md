@@ -1,3 +1,9 @@
+## [11.1.4](https://github.com/lockgraph/yarn-audit-fix/compare/v11.1.3...v11.1.4) (2026-12-12)
+
+### Fixes & improvements
+* fix: update lockgraph to v0.10.1 ([bc25c54](https://github.com/lockgraph/yarn-audit-fix/commit/bc25c54982db5daacd7b6db448f2030b010fb6ec))
+* fix: update lockgraph to v0.10.0 ([14cb89a](https://github.com/lockgraph/yarn-audit-fix/commit/14cb89adc282a4ced400d93adba90ead3655e9c3))
+
 ## [11.1.3](https://github.com/lockgraph/yarn-audit-fix/compare/v11.1.2...v11.1.3) (2026-12-09)
 
 ### Fixes & improvements
